@@ -1,0 +1,150 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Forest dimensions
+FOREST_SIZE = 100
+NUM_SENSORS = 10
+SENSOR_RADIUS = 15
+
+# Cuckoo Search parameters
+NESTS = 25
+MAX_ITER = 100
+PA = 0.25
+STEP_SIZE = 0.1
+
+# Generate forest monitoring points
+np.random.seed(42)
+forest_points = np.random.uniform(0, FOREST_SIZE, (200, 2))
+
+
+# Fitness function: maximize coverage
+def fitness(solution):
+    sensors = solution.reshape(NUM_SENSORS, 2)
+
+    covered = 0
+
+    for point in forest_points:
+        distances = np.linalg.norm(sensors - point, axis=1)
+
+        if np.min(distances) <= SENSOR_RADIUS:
+            covered += 1
+
+    coverage = covered / len(forest_points)
+
+    # Penalize sensors placed outside forest boundaries
+    penalty = np.sum(
+        np.maximum(0, -sensors) +
+        np.maximum(0, sensors - FOREST_SIZE)
+    )
+
+    return coverage - 0.01 * penalty
+
+
+# Generate initial nests
+nests = np.random.uniform(
+    0, FOREST_SIZE, (NESTS, NUM_SENSORS * 2)
+)
+
+fitness_values = np.array([fitness(n) for n in nests])
+
+# Find best nest
+best_index = np.argmax(fitness_values)
+best_nest = nests[best_index].copy()
+best_fitness = fitness_values[best_index]
+
+# Cuckoo Search Algorithm
+for iteration in range(MAX_ITER):
+
+    for i in range(NESTS):
+
+        # Generate new solution using Levy-like random flight
+        step = np.random.normal(0, 1, NUM_SENSORS * 2)
+
+        new_solution = nests[i] + STEP_SIZE * step * (
+            nests[i] - best_nest
+        )
+
+        new_solution = np.clip(
+            new_solution, 0, FOREST_SIZE
+        )
+
+        new_fitness = fitness(new_solution)
+
+        # Randomly select a nest
+        j = np.random.randint(NESTS)
+
+        if new_fitness > fitness_values[j]:
+            nests[j] = new_solution
+            fitness_values[j] = new_fitness
+
+    # Abandon a fraction of poor nests
+    abandon = int(PA * NESTS)
+
+    worst_indices = np.argsort(fitness_values)[:abandon]
+
+    for index in worst_indices:
+        nests[index] = np.random.uniform(
+            0, FOREST_SIZE, NUM_SENSORS * 2
+        )
+
+        fitness_values[index] = fitness(nests[index])
+
+    # Update best solution
+    best_index = np.argmax(fitness_values)
+
+    if fitness_values[best_index] > best_fitness:
+        best_fitness = fitness_values[best_index]
+        best_nest = nests[best_index].copy()
+
+    print(
+        f"Iteration {iteration + 1}: "
+        f"Coverage = {best_fitness * 100:.2f}%"
+    )
+
+
+# Display optimized sensor placement
+sensors = best_nest.reshape(NUM_SENSORS, 2)
+
+plt.figure(figsize=(8, 8))
+
+# Plot forest boundary
+plt.xlim(0, FOREST_SIZE)
+plt.ylim(0, FOREST_SIZE)
+
+# Plot monitoring points
+plt.scatter(
+    forest_points[:, 0],
+    forest_points[:, 1],
+    color="green",
+    s=10,
+    label="Forest Monitoring Points"
+)
+
+# Plot sensors and their coverage areas
+for i, (x, y) in enumerate(sensors):
+    circle = plt.Circle(
+        (x, y),
+        SENSOR_RADIUS,
+        color="red",
+        alpha=0.15
+    )
+
+    plt.gca().add_patch(circle)
+    plt.scatter(x, y, color="red", marker="^")
+
+plt.title("Forest Fire Monitoring Network Optimization")
+plt.xlabel("X Coordinate")
+plt.ylabel("Y Coordinate")
+plt.legend()
+plt.grid()
+plt.axis("equal")
+plt.show()
+
+print("\nOptimal Sensor Positions:")
+print(sensors)
+
+print(
+    f"\nMaximum Forest Coverage: "
+    f"{best_fitness * 100:.2f}%"
+)

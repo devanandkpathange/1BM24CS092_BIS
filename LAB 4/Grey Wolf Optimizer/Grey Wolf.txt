@@ -1,0 +1,133 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Solar PV system parameters
+V_MIN = 0
+V_MAX = 40
+
+# PV panel characteristics (simplified model)
+I_SC = 8.0
+V_OC = 40.0
+
+# Grey Wolf Optimizer parameters
+NUM_WOLVES = 20
+MAX_ITER = 100
+
+
+# Solar panel power calculation
+def calculate_power(voltage):
+    current = I_SC * (1 - (voltage / V_OC) ** 2)
+    current = max(0, current)
+    return voltage * current
+
+
+# Initialize wolf positions
+wolves = np.random.uniform(
+    V_MIN, V_MAX, NUM_WOLVES
+)
+
+# Initialize alpha, beta and delta wolves
+alpha_pos = 0
+beta_pos = 0
+delta_pos = 0
+
+alpha_score = float('-inf')
+beta_score = float('-inf')
+delta_score = float('-inf')
+
+best_power_history = []
+
+# Grey Wolf Optimizer
+for iteration in range(MAX_ITER):
+
+    # Evaluate fitness of each wolf
+    for i in range(NUM_WOLVES):
+
+        power = calculate_power(wolves[i])
+
+        if power > alpha_score:
+            delta_score = beta_score
+            delta_pos = beta_pos
+
+            beta_score = alpha_score
+            beta_pos = alpha_pos
+
+            alpha_score = power
+            alpha_pos = wolves[i]
+
+        elif power > beta_score:
+            delta_score = beta_score
+            delta_pos = beta_pos
+
+            beta_score = power
+            beta_pos = wolves[i]
+
+        elif power > delta_score:
+            delta_score = power
+            delta_pos = wolves[i]
+
+    # Decrease control parameter
+    a = 2 - iteration * (2 / MAX_ITER)
+
+    # Update wolf positions
+    for i in range(NUM_WOLVES):
+
+        r1, r2 = np.random.rand(), np.random.rand()
+        A1 = 2 * a * r1 - a
+        C1 = 2 * r2
+        D_alpha = abs(C1 * alpha_pos - wolves[i])
+        X1 = alpha_pos - A1 * D_alpha
+
+        r1, r2 = np.random.rand(), np.random.rand()
+        A2 = 2 * a * r1 - a
+        C2 = 2 * r2
+        D_beta = abs(C2 * beta_pos - wolves[i])
+        X2 = beta_pos - A2 * D_beta
+
+        r1, r2 = np.random.rand(), np.random.rand()
+        A3 = 2 * a * r1 - a
+        C3 = 2 * r2
+        D_delta = abs(C3 * delta_pos - wolves[i])
+        X3 = delta_pos - A3 * D_delta
+
+        # Final position update
+        wolves[i] = (X1 + X2 + X3) / 3
+
+        wolves[i] = np.clip(wolves[i], V_MIN, V_MAX)
+
+    best_power_history.append(alpha_score)
+
+# Display results
+optimal_voltage = alpha_pos
+maximum_power = calculate_power(optimal_voltage)
+
+print("Optimal Voltage:", round(optimal_voltage, 2), "V")
+print("Maximum Power:", round(maximum_power, 2), "W")
+
+# Plot convergence
+plt.plot(best_power_history)
+plt.xlabel("Iterations")
+plt.ylabel("Maximum Power (W)")
+plt.title("GWO Based MPPT Optimization")
+plt.grid()
+plt.show()
+
+# Plot PV characteristics
+voltages = np.linspace(V_MIN, V_MAX, 200)
+powers = [calculate_power(v) for v in voltages]
+
+plt.plot(voltages, powers, label="PV Power Curve")
+plt.scatter(
+    optimal_voltage,
+    maximum_power,
+    color="red",
+    label="Maximum Power Point"
+)
+
+plt.xlabel("Voltage (V)")
+plt.ylabel("Power (W)")
+plt.title("Solar PV Maximum Power Point Tracking")
+plt.legend()
+plt.grid()
+plt.show()
