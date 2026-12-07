@@ -1,0 +1,83 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+def simulate_expression(time_steps, transcription_rate, rbs_strength, degradation_rate):
+    """
+    Simulates basic gene expression kinetics with translational & post-translational tuning.
+    - transcription_rate: tuning at the DNA/mRNA level
+    - rbs_strength: translational tuning (efficiency of mRNA translation to protein)
+    - degradation_rate: post-translational tuning (protein stability/degradation)
+    """
+    mrna = 0.0
+    protein = 0.0
+    dt = 0.1
+
+    mrna_degradation = 0.2
+
+    mrna_history = []
+    protein_history = []
+
+    for _ in range(time_steps):
+        # mRNA dynamics: dmRNA/dt = Transcription - Degradation
+        dmrna = (transcription_rate - mrna_degradation * mrna) * dt
+        mrna += dmrna
+        mrna = max(0.0, mrna)
+
+        # Protein dynamics: dProtein/dt = Translation(RBS) - Degradation(Post-translational)
+        dprotein = (rbs_strength * mrna - degradation_rate * protein) * dt
+        protein += dprotein
+        protein = max(0.0, protein)
+
+        mrna_history.append(mrna)
+        protein_history.append(protein)
+
+    return mrna_history, protein_history
+
+# Configure simulation parameters
+time_points = 150
+time_arr = np.arange(0, time_points * 0.1, 0.1)
+
+# Scenario 1: Reference (Baseline)
+m1, p1 = simulate_expression(time_points, transcription_rate=1.0, rbs_strength=1.0, degradation_rate=0.1)
+
+# Scenario 2: Translational Tuning (Enhanced RBS strength)
+m2, p2 = simulate_expression(time_points, transcription_rate=1.0, rbs_strength=2.5, degradation_rate=0.1)
+
+# Scenario 3: Post-Translational Tuning (Targeted proteolysis / fast degradation)
+m3, p3 = simulate_expression(time_points, transcription_rate=1.0, rbs_strength=2.5, degradation_rate=0.5)
+
+# Compile results into a dataframe
+df_results = pd.DataFrame({
+    'Time': time_arr,
+    'Baseline_mRNA': m1, 'Baseline_Protein': p1,
+    'TranslationalTuned_mRNA': m2, 'TranslationalTuned_Protein': p2,
+    'PostTranslationalTuned_mRNA': m3, 'PostTranslationalTuned_Protein': p3
+})
+
+# Plot the dynamics
+plt.figure(figsize=(14, 5))
+
+# mRNA Plot
+plt.subplot(1, 2, 1)
+plt.plot(time_arr, df_results['Baseline_mRNA'], label='Baseline mRNA', color='blue', linestyle='--')
+plt.plot(time_arr, df_results['TranslationalTuned_mRNA'], label='Translational Tuned mRNA', color='orange', linestyle=':')
+plt.title('mRNA Levels (Transcriptional Stage)')
+plt.xlabel('Time (arbitrary units)')
+plt.ylabel('Concentration')
+plt.legend()
+plt.grid(True)
+
+# Protein Plot
+plt.subplot(1, 2, 2)
+plt.plot(time_arr, df_results['Baseline_Protein'], label='Baseline Protein', color='blue')
+plt.plot(time_arr, df_results['TranslationalTuned_Protein'], label='Translational Tuned (High RBS)', color='orange')
+plt.plot(time_arr, df_results['PostTranslationalTuned_Protein'], label='Post-Translational Tuned (High Degradation)', color='green')
+plt.title('Protein Levels (Tuned Stages)')
+plt.xlabel('Time (arbitrary units)')
+plt.ylabel('Concentration')
+plt.legend()
+plt.grid(True)
+
+plt.tight_layout()
+plt.show()

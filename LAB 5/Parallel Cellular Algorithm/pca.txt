@@ -1,0 +1,75 @@
+import numpy as np
+import pandas as pd
+import time
+import multiprocessing
+from concurrent.futures import ThreadPoolExecutor
+
+# --- Simulation Parameters ---
+GRID_SIZE = 5         # 5x5 Grid of cellular units
+NUM_STEPS = 5         # Number of transcription steps/generations
+TRANSCRIPTION_RATE = 0.85 # Success probability
+
+# Initialize cellular grid states (Chemical Concentration of Transcription factors)
+# States: 0 = Inactive, 1 = Activating, 2 = Transcribing, 3 = Completed
+np.random.seed(42)
+initial_grid = np.random.randint(0, 3, size=(GRID_SIZE, GRID_SIZE))
+
+def process_cell_transcription(args):
+    row, col, state, step = args
+    # Simulate parallel processing overhead and algorithm logic
+    # Rule-based chemical cellular automata transition
+    noise = np.random.random()
+    if state == 0 and noise < 0.3:
+        new_state = 1  # Inactive -> Activating
+    elif state == 1 and noise < TRANSCRIPTION_RATE:
+        new_state = 2  # Activating -> Transcribing
+    elif state == 2 and noise < 0.9:
+        new_state = 3  # Transcribing -> Completed
+    else:
+        new_state = state  # Remains in current state
+
+    # Simulated yields of mRNA molecule units synthesized
+    yield_transcripts = int(new_state * np.random.poisson(lam=15)) if new_state > 0 else 0
+    return (row, col, state, new_state, yield_transcripts)
+
+print("=== HIGH THROUGHPUT CHEMICAL TRANSCRIPTION SIMULATION (PARALLEL CELLULAR ALGORITHMS) ===\n")
+print(f"[System Config] Grid Dimension: {GRID_SIZE}x{GRID_SIZE} Nodes | Parallel Workers: ThreadPoolExecutor")
+print(f"[Initial State] Base concentration distributed across cellular space.\n")
+
+current_grid = initial_grid.copy()
+observation_log = []
+
+# Run Parallel Simulation
+start_time = time.time()
+for step in range(1, NUM_STEPS + 1):
+    tasks = []
+    for r in range(GRID_SIZE):
+        for c in range(GRID_SIZE):
+            tasks.append((r, c, current_grid[r, c], step))
+
+    # Simulate concurrent cellular state execution mimicking hardware execution
+    with ThreadPoolExecutor() as executor:
+        results = list(executor.map(process_cell_transcription, tasks))
+
+    step_yield = 0
+    for r, c, old_state, new_state, transcripts in results:
+        current_grid[r, c] = new_state
+        step_yield += transcripts
+
+    throughput_rate = step_yield / (time.time() - start_time + 1e-6)
+    observation_log.append({
+        "Step": step,
+        "Total Transcripts": step_yield,
+        "Avg Transcripts/Cell": round(step_yield / (GRID_SIZE * GRID_SIZE), 2),
+        "Active Nodes": np.sum(current_grid > 0),
+        "Completed Nodes": np.sum(current_grid == 3),
+        "Throughput (Unit/sec)": round(throughput_rate, 2)
+    })
+
+# --- Display Simulated Output Observations ---
+df_observations = pd.DataFrame(observation_log)
+print("--- SIMULATED OBSERVATION DATA TABLE ---")
+print(df_observations.to_string(index=False))
+
+print("\n--- FINAL CELLULAR STATE GRID (Chemical Concentration) ---")
+print(current_grid)
